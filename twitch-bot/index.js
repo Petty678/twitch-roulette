@@ -56,32 +56,71 @@ function connectToTwitch(channelName) {
         }
     });
 }
+function esc(value) {
+    return String(value).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}
+function jsonForScript(value) {
+    return JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}
+
 app.get('/', (req, res) => {
     res.send(`
         <!DOCTYPE html>
-        <html>
+        <html lang="ru">
         <head>
-            <title>Twitch Розыгрыши</title>
+            <title>Twitch Розыгрыши 24/7</title>
             <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎰</text></svg>">
             <style>
-                body { font-family: "Segoe UI", Arial, sans-serif; background: #09090b; color: #efeff1; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
-                .login-box { background: #111115; padding: 40px; border-radius: 16px; text-align: center; box-shadow: 0 0 25px rgba(145, 70, 255, 0.15); width: 100%; max-width: 440px; border-top: 4px solid #a970ff; }
-                h1 { margin-bottom: 10px; font-size: 26px; color: #a970ff; text-shadow: 0 0 10px rgba(169, 112, 255, 0.3); }
-                input { width: 100%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 2px solid #2a2a35; background: #181820; color: white; font-size: 16px; box-sizing: border-box; transition: 0.2s; }
-                input:focus { border-color: #a970ff; outline: none; box-shadow: 0 0 10px rgba(169, 112, 255, 0.4); }
-                button { width: 100%; background: #a970ff; color: white; border: none; padding: 12px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: 0.2s; margin-top: 10px; box-shadow: 0 4px 15px rgba(169, 112, 255, 0.3); }
-                button:hover { background: #bd85ff; transform: translateY(-1px); }
-                p { color: #adadb8; font-size: 14px; margin-bottom: 25px; line-height: 1.5; }
+                :root { --bg:#09090b; --panel:#111115; --field:#16161e; --line:#1c1c24; --line2:#2a2a35; --text:#efeff1; --dim:#adadb8; --mute:#8a8a98; --v:#a970ff; --v2:#bd85ff; --g:#00ff7f; }
+                * { box-sizing: border-box; margin: 0; padding: 0; }
+                body { font-family: "Segoe UI", Arial, sans-serif; background: radial-gradient(800px 420px at 50% -10%, rgba(169,112,255,0.16), transparent 70%), var(--bg); color: var(--text); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; line-height: 1.5; }
+                .wrap { width: 100%; max-width: 920px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 28px; align-items: center; }
+                .hero h1 { font-size: 38px; line-height: 1.15; margin-bottom: 12px; }
+                .hero h1 span { color: var(--v); text-shadow: 0 0 18px rgba(169,112,255,0.4); }
+                .hero > p { color: var(--dim); font-size: 16px; margin-bottom: 26px; }
+                .steps { list-style: none; display: grid; gap: 14px; }
+                .steps li { display: flex; gap: 14px; align-items: flex-start; color: var(--dim); }
+                .steps b { flex: none; width: 30px; height: 30px; border-radius: 50%; background: rgba(169,112,255,0.16); border: 1px solid rgba(169,112,255,0.5); color: var(--v); display: grid; place-items: center; font-size: 14px; }
+                .steps strong { color: var(--text); display: block; }
+                .login-box { background: var(--panel); padding: 32px; border-radius: 16px; box-shadow: 0 0 25px rgba(145,70,255,0.15), 0 8px 32px rgba(0,0,0,0.5); border: 1px solid var(--line); border-top: 4px solid var(--v); }
+                .login-box h2 { font-size: 20px; margin-bottom: 4px; }
+                .login-box > p { color: var(--dim); font-size: 14px; margin-bottom: 18px; }
+                label { display: block; font-size: 13px; font-weight: 600; color: var(--dim); margin: 14px 0 6px; }
+                .hint { display: block; color: var(--mute); font-size: 12px; margin-top: 5px; }
+                input { width: 100%; padding: 12px 14px; border-radius: 8px; border: 2px solid var(--line2); background: var(--field); color: white; font-size: 16px; transition: 0.2s; }
+                input:focus { border-color: var(--v); outline: none; box-shadow: 0 0 10px rgba(169,112,255,0.4); }
+                button { width: 100%; background: var(--v); color: white; border: none; padding: 14px; font-size: 16px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: 0.2s; margin-top: 22px; box-shadow: 0 4px 15px rgba(169,112,255,0.3); }
+                button:hover { background: var(--v2); transform: translateY(-1px); }
+                .note { text-align: center; color: var(--mute); font-size: 12px; margin-top: 14px; }
+                @media (max-width: 800px) { body { align-items: flex-start; } .wrap { grid-template-columns: minmax(0, 1fr); } .hero h1 { font-size: 28px; } .login-box { padding: 24px; } }
             </style>
         </head>
         <body>
-            <div class="login-box">
-                <h1>Twitch Розыгрыши 24/7</h1>
-                <p>Введите ваш ник на Твиче и придумайте имя комнаты. Участники сохраняются вечно в базе данных!</p>
-                <form action="/login" method="POST">
-                    <input type="text" name="twitch_username" placeholder="Никнейм стримера (например: теадор чмо)" required autocomplete="off">
-                    <input type="text" name="room_name" placeholder="Название комнаты (например: main)" required autocomplete="off"><button type="submit">Открыть / Создать комнату</button>
-                </form>
+            <div class="wrap">
+                <div class="hero">
+                    <h1>Twitch Розыгрыши <span>24/7</span></h1>
+                    <p>Бот собирает участников из вашего чата и выбирает победителя рулеткой или колесом удачи.</p>
+                    <ol class="steps">
+                        <li><b>1</b><div><strong>Откройте комнату</strong>Впишите ник на Твиче и название комнаты справа.</div></li>
+                        <li><b>2</b><div><strong>Начните отбор</strong>Зрители пишут в чат ключевое слово и попадают в список.</div></li>
+                        <li><b>3</b><div><strong>Запустите розыгрыш</strong>Выберите рулетку или колесо и крутите.</div></li>
+                    </ol>
+                </div>
+                <div class="login-box">
+                    <h2>Войти в комнату</h2>
+                    <p>Участники сохраняются в базе данных, поэтому комнату можно открыть позже.</p>
+                    <form action="/login" method="POST">
+                        <label for="twitch_username">Ник стримера на Twitch</label>
+                        <input id="twitch_username" type="text" name="twitch_username" placeholder="например: alsushy" required autocomplete="off">
+                        <label for="room_name">Название комнаты</label>
+                        <input id="room_name" type="text" name="room_name" placeholder="например: main" required autocomplete="off">
+                        <span class="hint">Только латинские буквы, цифры, _ и -. Новое имя создаст новую комнату.</span>
+                        <button type="submit">Открыть / Создать комнату</button>
+                    </form>
+                    <div class="note">Нет аккаунта и пароля: вход только по нику</div>
+                </div>
             </div>
         </body>
         </html>
@@ -117,136 +156,197 @@ app.get('/streamer/:channel', (req, res) => {
             const participantsNames = rows.map(r => r.username);
 
             let tableRows = rows.map((row, index) => 
-                '<tr><td>' + (index + 1) + '</td><td>' + row.username + '</td><td>' + new Date(row.timestamp).toLocaleTimeString() + '</td></tr>'
+                '<tr><td>' + (index + 1) + '</td><td>' + esc(row.username) + '</td><td>' + new Date(row.timestamp).toLocaleTimeString() + '</td></tr>'
             ).join('');
 
             res.send(`
                 <!DOCTYPE html>
-                <html>
+                <html lang="ru">
                 <head>
-                    <title>Панель управления розыгрышем</title>
+                    <title>Розыгрыш · ` + esc(channel) + `</title>
                     <meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1">
+                    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎰</text></svg>">
                     <style>
-                        body { font-family: "Segoe UI", Arial, sans-serif; background: #070709; color: #efeff1; padding: 15px; margin: 0; box-sizing: border-box; }
-                        .dashboard { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; gap: 15px; max-width: 100%; margin: 0 auto; height: calc(100vh - 30px); }
-                        .panel-box { background: #111115; border: 1px solid #1c1c24; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
-                        .panel-title { font-size: 15px; font-weight: bold; color: #a970ff; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #1c1c24; padding-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
-                        .form-group { text-align: left; margin-bottom: 15px; }
-                        .form-group label { display: block; font-size: 12px; color: #adadb8; margin-bottom: 6px; font-weight: 500; }
-                        .form-group textarea, .form-group input, .form-group select { width: 100%; background: #16161e; border: 1px solid #2a2a35; color: white; padding: 10px; border-radius: 8px; font-size: 14px; box-sizing: border-box; transition: 0.2s; }
-                        .form-group input:focus, .form-group select:focus { border-color: #a970ff; outline: none; box-shadow: 0 0 8px rgba(169,112,255,0.3); }
-                        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px; }
-                        .stat-card { background: #16161e; border: 1px solid #22222d; padding: 12px 8px; border-radius: 10px; text-align: center; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
-                        .stat-value { font-size: 18px; font-weight: bold; color: #00ff7f; text-shadow: 0 0 8px rgba(0,255,127,0.3); }
-                        .stat-label { font-size: 11px; color: #adadb8; margin-top: 3px; }
+                        :root { --bg:#070709; --panel:#111115; --panel2:#13131a; --field:#16161e; --line:#1c1c24; --line2:#2a2a35; --text:#efeff1; --dim:#adadb8; --mute:#8a8a98; --v:#a970ff; --v2:#bd85ff; --g:#00ff7f; --r:#ff4a4a; --gold:#ffd700; }
+                        * { box-sizing: border-box; }
+                        body { font-family: "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); padding: 14px 16px 16px; margin: 0; line-height: 1.45; }
+                        .topbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; padding: 0 4px; }
+                        .brand { font-size: 18px; font-weight: 800; color: var(--v); text-shadow: 0 0 10px rgba(169,112,255,0.3); }
+                        .crumbs { color: var(--dim); font-size: 14px; }
+                        .crumbs b { color: var(--text); }
+                        .spacer { flex: 1; }
+                        .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; font-size: 13px; font-weight: 700; border: 1px solid; }
+                        .pill i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+                        .pill.on { color: var(--g); border-color: rgba(0,255,127,0.4); background: rgba(0,255,127,0.08); }
+                        .pill.on i { box-shadow: 0 0 10px var(--g); animation: pulse 1.4s infinite; }
+                        .pill.off { color: var(--r); border-color: rgba(255,74,74,0.4); background: rgba(255,74,74,0.08); }
+                        @keyframes pulse { 50% { opacity: 0.35; } }
+                        .back { color: var(--dim); text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 12px; border: 1px solid var(--line2); border-radius: 8px; transition: 0.2s; }
+                        .back:hover { color: white; border-color: var(--v); }
+                        .dashboard { display: grid; grid-template-columns: 320px minmax(0, 1fr) 320px; gap: 14px; max-width: 100%; margin: 0 auto; height: calc(100vh - 78px); min-height: 520px; }
+                        .panel-box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
+                        .panel-title { font-size: 14px; font-weight: bold; color: var(--v); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); padding-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+                        .panel-title .badge { margin-left: auto; background: rgba(169,112,255,0.16); color: white; border-radius: 99px; padding: 2px 12px; font-size: 14px; letter-spacing: 0; }
+                        .block { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+                        .block:last-of-type { border-bottom: 0; margin-bottom: 0; }
+                        .block-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; margin-bottom: 14px; }
+                        .block-title b { width: 26px; height: 26px; border-radius: 50%; background: rgba(169,112,255,0.18); border: 1px solid rgba(169,112,255,0.5); color: var(--v); display: grid; place-items: center; font-size: 13px; flex: none; }
+                        .hint { display: block; color: var(--mute); font-size: 12px; margin-top: 6px; }
+                        .form-group { text-align: left; margin-bottom: 14px; }
+                        .form-group label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 6px; font-weight: 600; }
+                        .form-group textarea, .form-group input, .form-group select, details input, details select { width: 100%; background: var(--field); border: 1px solid var(--line2); color: white; padding: 10px; border-radius: 8px; font-size: 14px; font-family: inherit; transition: 0.2s; }
+                        .form-group textarea { resize: vertical; }
+                        .form-group input:focus, .form-group select:focus, .form-group textarea:focus, details input:focus, details select:focus { border-color: var(--v); outline: none; box-shadow: 0 0 8px rgba(169,112,255,0.3); }
+                        .form-group input:disabled { opacity: 0.6; background: #0c0c10; }
+                        details { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+                        details summary { cursor: pointer; color: var(--dim); font-size: 13px; font-weight: 600; }
+                        .tools { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 14px; }
+                        .tools .tools-title { font-size: 12px; font-weight: 700; color: var(--v); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px; }
+                        .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+                        .stat-card { background: var(--field); border: 1px solid #22222d; padding: 12px 8px; border-radius: 10px; text-align: center; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); min-width: 0; }
+                        .stat-card.wide { grid-column: 1 / -1; }
+                        .stat-value { font-size: 22px; font-weight: bold; color: var(--g); text-shadow: 0 0 8px rgba(0,255,127,0.3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                        .stat-label { font-size: 11px; color: var(--dim); margin-top: 3px; letter-spacing: 0.4px; }
                         #wheelTimeGroup { display: none; margin-top: 10px; }
-                        .actions { display: flex; flex-direction: column; gap: 10px; margin-top: auto; }
-                        button.btn { font-size: 14px; font-weight: bold; padding: 12px; border: none; border-radius: 8px; cursor: pointer; transition: 0.2s; width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+                        .btns { display: flex; flex-direction: column; gap: 10px; }
+                        button.btn { font-size: 14px; font-weight: bold; padding: 13px; border: none; border-radius: 8px; cursor: pointer; transition: 0.2s; width: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.2); font-family: inherit; }
                         button.btn:hover { transform: translateY(-1px); }
-                        .btn-start { background: #00ff7f; color: #070709; }
+                        button.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+                        .btn-start { background: var(--g); color: #070709; }
                         .btn-start:hover { background: #26ff93; box-shadow: 0 0 15px rgba(0,255,127,0.4); }
-                        .btn-stop { background: #ff4a4a; color: white; }
+                        .btn-stop { background: var(--r); color: white; }
                         .btn-stop:hover { background: #ff6666; box-shadow: 0 0 15px rgba(255,74,74,0.4); }
-                        .btn-spin { background: #a970ff; color: white; }
-                        .btn-spin:hover { background: #bd85ff; box-shadow: 0 0 15px rgba(169,112,255,0.4); }
-                        .btn-clear { background: #22222d; color: #adadb8; border: 1px solid #2d2d3d !important; }
+                        .btn-spin { background: var(--v); color: white; }
+                        .btn-spin:hover { background: var(--v2); box-shadow: 0 0 15px rgba(169,112,255,0.4); }
+                        .btn-clear { background: #22222d; color: var(--dim); border: 1px solid #2d2d3d !important; }
                         .btn-clear:hover { background: #ff3b30; color: white; border-color: #ff3b30 !important; box-shadow: 0 0 15px rgba(255,59,48,0.3); }
-                        .roulette-container { background: #13131a; border: 1px solid #1c1c26; padding: 25px 10px; margin: 15px auto; border-radius: 14px; width: 100%; max-width: 530px; position: relative; overflow: hidden; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); }
-                        .roulette-wrapper { width: 100%; overflow: hidden; position: relative; height: 130px; display: flex; align-items: center; }
-                        .roulette-line { display: flex; position: absolute; left: 0; top: 0; height: 100%; will-change: transform; }
-                        .user-card { width: 110px; min-width: 110px; height: 120px; margin: 0 5px; background: #16161e; border: 1px solid #22222d; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: 0.2s; }
-                        .user-avatar { width: 45px; height: 45px; border-radius: 50%; background: #a970ff; color: white; font-size: 20px; font-weight: bold; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; box-shadow: 0 0 8px rgba(169,112,255,0.4); text-transform: uppercase; }
-                        .user-name { font-size: 13px; color: #efeff1; max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-                        .roulette-pointer { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 18px solid #ffd700; z-index: 10; filter: drop-shadow(0 0 6px rgba(255,213,0,0.6)); }
+                        .danger { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
                         .animation-panel { min-width: 0; }
                         .animation-panel > .panel-title { flex-shrink: 0; }
+                        .winner-box { background: var(--panel2); border: 2px solid #22222d; padding: 22px 20px; margin: 6px auto 16px; border-radius: 14px; width: 100%; max-width: 560px; font-size: 18px; font-weight: bold; color: var(--dim); text-align: center; transition: 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+                        .winner-box.active { border-color: var(--v); color: white; box-shadow: 0 0 28px rgba(169,112,255,0.3); background: linear-gradient(180deg, rgba(169,112,255,0.12), var(--panel2)); }
+                        .winner-box span { color: var(--g); font-size: 38px; display: block; margin-top: 8px; text-shadow: 0 0 14px rgba(0,255,127,0.5); font-family: 'Segoe UI Black', Arial, sans-serif; overflow-wrap: anywhere; }
+                        .roulette-container { background: var(--panel2); border: 1px solid #1c1c26; padding: 26px 10px; margin: 0 auto; border-radius: 14px; width: 100%; max-width: 560px; position: relative; overflow: hidden; box-shadow: inset 0 0 20px rgba(0,0,0,0.6); }
+                        .roulette-container::before, .roulette-container::after { content: ""; position: absolute; top: 0; bottom: 0; width: 70px; z-index: 5; pointer-events: none; }
+                        .roulette-container::before { left: 0; background: linear-gradient(90deg, var(--panel2), transparent); }
+                        .roulette-container::after { right: 0; background: linear-gradient(270deg, var(--panel2), transparent); }
+                        .roulette-wrapper { width: 100%; overflow: hidden; position: relative; height: 130px; display: flex; align-items: center; }
+                        .roulette-line { display: flex; position: absolute; left: 0; top: 0; height: 100%; will-change: transform; }
+                        .user-card { width: 110px; min-width: 110px; height: 120px; margin: 0 5px; background: var(--field); border: 1px solid #22222d; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: 0.2s; }
+                        .user-avatar { width: 46px; height: 46px; border-radius: 50%; background: var(--v); color: white; font-size: 20px; font-weight: bold; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; box-shadow: 0 0 8px rgba(169,112,255,0.4); text-transform: uppercase; }
+                        .user-name { font-size: 13px; color: var(--text); max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                        .roulette-pointer { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 18px solid var(--gold); z-index: 10; filter: drop-shadow(0 0 6px rgba(255,213,0,0.6)); }
                         .wheel-zone { display: none; position: relative; width: min(100%, 720px); aspect-ratio: 1; flex-shrink: 0; margin: 22px auto; }
                         #wheelCanvas { display: block; width: 100%; height: 100%; }
-                        @media (max-width: 1100px) { .dashboard { grid-template-columns: 250px minmax(0, 1fr); height: auto; min-height: calc(100vh - 30px); } .dashboard > .panel-box:last-child { grid-column: 1 / -1; max-height: 380px; } }
-                        @media (max-width: 700px) { .dashboard { grid-template-columns: minmax(0, 1fr); } .panel-box { padding: 16px; } .animation-panel { grid-row: 1; } }
                         canvas { border-radius: 50%; box-shadow: 0 0 30px rgba(0,0,0,0.8), 0 0 15px rgba(169,112,255,0.1); }
-                        .pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 30px solid #a970ff; z-index: 10; filter: drop-shadow(0 0 8px rgba(169,112,255,0.6)); }
-                        .winner-box { background: #13131a; border: 2px solid #22222d; padding: 20px; margin: 15px auto; border-radius: 12px; width: 100%; max-width: 530px; font-size: 18px; font-weight: bold; color: #adadb8; transition: 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.3); box-sizing: border-box; }
-                        .winner-box.active { border-color: #a970ff; color: white; box-shadow: 0 0 20px rgba(169,112,255,0.2); }
-                        .winner-box span { color: #00ff7f; font-size: 34px; display: block; margin-top: 8px; text-shadow: 0 0 12px rgba(0,255,127,0.5); font-family: 'Segoe UI Black', Arial, sans-serif; }
-                        table { width: 100%; border-collapse: collapse; background: #13131a; border-radius: 10px; overflow: hidden; font-size: 13px; }
-                        th, td { padding: 12px 10px; border-bottom: 1px solid #1c1c24; text-align: left; }
-                        th { background: #16161e; color: #adadb8; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; }
-                        td { color: #efeff1; }
-                        tr:hover td { background: rgba(169,112,255,0.04); }
-                        .chat-placeholder { margin: auto; color: #53535f; font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-                        .chat-placeholder svg { width: 48px; height: 48px; fill: #32323e; }
-                        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+                        .pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 30px solid var(--v); z-index: 10; filter: drop-shadow(0 0 8px rgba(169,112,255,0.6)); }
+                        table { width: 100%; border-collapse: collapse; background: var(--panel2); border-radius: 10px; overflow: hidden; font-size: 13px; }
+                        th, td { padding: 11px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+                        th { background: var(--field); color: var(--dim); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; position: sticky; top: 0; }
+                        td { color: var(--text); overflow-wrap: anywhere; }
+                        td:first-child { color: var(--mute); }
+                        td:last-child { color: var(--mute); white-space: nowrap; }
+                        tr:hover td { background: rgba(169,112,255,0.05); }
+                        .chat-placeholder { margin: auto; color: var(--mute); font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+                        .chat-placeholder svg { width: 48px; height: 48px; fill: #3a3a48; }
                         .new-participant-row { animation: fadeInRow 0.6s ease-out forwards; }
                         @keyframes fadeInRow { from { opacity: 0; transform: translateY(-8px); background: rgba(169,112,255,0.15); } to { opacity: 1; transform: translateY(0); background: transparent; } }
-                        #count { transition: transform 0.2s ease; display: inline-block; }
-                        .count-bump { transform: scale(1.3); color: #00ff7f; }
+                        #count, #countTop { transition: transform 0.2s ease; display: inline-block; }
+                        .count-bump { transform: scale(1.3); color: var(--g); }
+                        @media (max-width: 1100px) { .dashboard { grid-template-columns: 300px minmax(0, 1fr); height: auto; min-height: 0; } .dashboard > .panel-box:last-child { grid-column: 1 / -1; max-height: 420px; } }
+                        @media (max-width: 760px) { body { padding: 10px; } .dashboard { grid-template-columns: minmax(0, 1fr); } .panel-box { padding: 16px; overflow: visible; } .animation-panel { grid-row: 1; } .winner-box span { font-size: 28px; } }
                     </style>
                 </head>
                 <body>
+                    <div class="topbar">
+                        <span class="brand">🎰 Twitch Розыгрыши</span>
+                        <span class="crumbs">Канал <b>@` + esc(channel) + `</b> · комната <b>` + esc(displayRoomName) + `</b></span>
+                        <span class="spacer"></span>
+                        <span class="pill ` + (isCollecting ? 'on' : 'off') + `"><i></i>` + (isCollecting ? 'Идёт отбор участников' : 'Отбор остановлен') + `</span>
+                        <a class="back" href="/">← Сменить комнату</a>
+                    </div>
                     <div class="dashboard">
                         <div class="panel-box">
-                            <div class="panel-title">⚙️ УПРАВЛЕНИЕ РОЗЫГРЫШЕМ</div>
-                            <form id="settingsForm" action="/update-settings/` + channel + `?room=` + room + `" method="POST">
-                                <div class="form-group">
-                                    <label>Никнейм стримера</label>
-                                    <input type="text" value="@` + channel + `" disabled style="opacity: 0.6; background: #0c0c10;">
-                                </div>
-                                <div class="form-group">
-                                    <label>Ключевое слово для участия</label>
-                                    <input type="text" name="command" value="` + currentKeyword + `" required autocomplete="off">
-                                </div>
-                                <div class="form-group">
-                                    <label>Вариант розыгрыша</label>
-                                    <select id="drawMode" name="drawMode" onchange="toggleDrawMode()">
-                                        <option value="classic">📼 Розыгрыш — Рулетка</option>
-                                        <option value="wheel_single">🎡 Колесо удачи (Один прокрут)</option>
-                                        <option value="wheel_elimination">🎡 Колесо удачи (На выбывание)</option>
-                                    </select>
-                                </div>
-                                <div class="form-group" id="wheelTimeGroup">
-                                    <label>Время прокрутки колеса (сек)</label>
-                                    <input type="number" id="spinTime" name="spinTime" value="` + currentSpinTime + `" min="2" max="90" step="1" required>
-                                </div>
-                                <div id="saveStatus" role="status" style="color: #adadb8; font-size: 13px; margin-bottom: 20px;">Изменения сохраняются автоматически</div>
-                            </form>
-                            <div id="wheelParticipantTools" style="display:none">
-                            <form id="manualParticipantsForm" class="form-group">
-                                <label for="manualNames">Добавить участников вручную</label>
-                                <textarea id="manualNames" rows="5" placeholder="Каждый участник с новой строки или через запятую" maxlength="30000" required></textarea>
-                                <button type="submit" id="addParticipantsBtn" class="btn btn-spin" style="margin-top:10px">Добавить в колесо</button>
-                                <div id="manualStatus" role="status" style="font-size:13px;color:#adadb8;margin-top:8px"></div>
-                            </form>
-                            <details style="margin-bottom:18px">
-                                <summary style="cursor:pointer;color:#adadb8">Убрать участника из колеса</summary>
-                                <input id="removeSearch" placeholder="Поиск по имени" style="margin-top:10px" aria-label="Поиск участника">
-                                <select id="removeParticipantSelect" aria-label="Участник для удаления" style="margin-top:8px"></select>
-                                <button type="button" id="removeParticipantBtn" class="btn btn-clear" style="margin-top:8px">Убрать выбранного</button>
-                                <div id="removeStatus" role="status" style="font-size:13px;margin-top:8px"></div>
-                            </details>
-                            </div>
-                            <div class="stats-grid">
-                                <div class="stat-card">
-                                    <div class="stat-value" id="countTop">` + rows.length + `</div>
-                                    <div class="stat-label">УЧАСТНИКОВ</div>
-                                </div>
-                                <div class="stat-card">
-                                    <div id="keywordDisplay" class="stat-value" style="color: #a970ff; text-shadow: 0 0 8px rgba(169,112,255,0.3);">#` + currentKeyword + `</div>
-                                    <div class="stat-label">КЛЮЧ ЧАТА</div>
-                                </div>
-                                <div class="stat-card">
-                                    <div class="stat-value" style="color: ` + (isCollecting ? '#00ff7f' : '#ff4a4a') + `; text-shadow: 0 0 8px ` + (isCollecting ? 'rgba(0,255,127,0.3)' : 'rgba(255,74,74,0.3)') + `;">` + (isCollecting ? 'АКТИВЕН' : 'СТОП') + `</div>
-                                    <div class="stat-label">СТАТУС БОТА</div>
-                                </div>
-                            </div>
-                            <div class="actions">
-                                <form action="/toggle-collection/` + channel + `?room=` + room + `" method="POST" style="display:contents;">
-                                    <button type="submit" class="btn ` + (isCollecting ? 'btn-stop' : 'btn-start') + `">` + (isCollecting ? '🛑 ОСТАНОВИТЬ ОТБОР' : '🚀 НАЧАТЬ ОТБОР') + `</button>
+                            <div class="block">
+                                <div class="block-title"><b>1</b>Настройки</div>
+                                <form id="settingsForm" action="/update-settings/` + esc(channel) + `?room=` + esc(room) + `" method="POST">
+                                    <div class="form-group">
+                                        <label>Никнейм стримера</label>
+                                        <input type="text" value="@` + esc(channel) + `" disabled>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Ключевое слово для участия</label>
+                                        <input type="text" name="command" value="` + esc(currentKeyword) + `" required autocomplete="off">
+                                        <span class="hint">Зритель попадает в список, если пишет в чат только это слово.</span>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Вариант розыгрыша</label>
+                                        <select id="drawMode" name="drawMode" onchange="toggleDrawMode()">
+                                            <option value="classic">📼 Розыгрыш — Рулетка</option>
+                                            <option value="wheel_single">🎡 Колесо удачи (Один прокрут)</option>
+                                            <option value="wheel_elimination">🎡 Колесо удачи (На выбывание)</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-group" id="wheelTimeGroup">
+                                        <label>Время прокрутки колеса (сек)</label>
+                                        <input type="number" id="spinTime" name="spinTime" value="` + currentSpinTime + `" min="2" max="90" step="1" required>
+                                        <span class="hint">От 2 до 90 секунд.</span>
+                                    </div>
+                                    <div id="saveStatus" role="status" class="hint" style="margin-top: 0;">Изменения сохраняются автоматически</div>
                                 </form>
-                                <button class="btn btn-spin" id="mainActionBtn" onclick="runDraw()">🎰 ЗАПУСТИТЬ РОЗЫГРЫШ</button>
-                                <button class="btn btn-spin" id="reDrawBtn" onclick="resetAndReDraw()" style="display:none; background: #ffd700; color: #070709; box-shadow: 0 4px 12px rgba(255,215,0,0.3);">🔄 ПЕРЕИГРАТЬ</button>
-                                <form action="/clear/` + channel + `?room=` + room + `" method="POST" onsubmit="return confirm('Очистить комнату?')" style="display:contents;">
-                                    <button type="submit" class="btn btn-clear">Очистить комнату</button>
+                                <div id="wheelParticipantTools" style="display:none; margin-top: 14px;">
+                                    <div class="tools">
+                                        <div class="tools-title">Участники колеса</div>
+                                        <form id="manualParticipantsForm" class="form-group" style="margin-bottom: 0;">
+                                            <label for="manualNames">Добавить участников вручную</label>
+                                            <textarea id="manualNames" rows="4" placeholder="Каждый участник с новой строки или через запятую" maxlength="30000" required></textarea>
+                                            <button type="submit" id="addParticipantsBtn" class="btn btn-spin" style="margin-top:10px">Добавить в колесо</button>
+                                            <div id="manualStatus" role="status" style="font-size:13px;color:#adadb8;margin-top:8px"></div>
+                                        </form>
+                                    </div>
+                                    <details>
+                                        <summary>Убрать участника из колеса</summary>
+                                        <input id="removeSearch" placeholder="Поиск по имени" style="margin-top:10px" aria-label="Поиск участника">
+                                        <select id="removeParticipantSelect" aria-label="Участник для удаления" style="margin-top:8px"></select>
+                                        <button type="button" id="removeParticipantBtn" class="btn btn-clear" style="margin-top:8px">Убрать выбранного</button>
+                                        <div id="removeStatus" role="status" style="font-size:13px;margin-top:8px"></div>
+                                    </details>
+                                </div>
+                            </div>
+                            <div class="block">
+                                <div class="block-title"><b>2</b>Сбор участников</div>
+                                <div class="stats-grid">
+                                    <div class="stat-card">
+                                        <div class="stat-value" id="countTop">` + rows.length + `</div>
+                                        <div class="stat-label">УЧАСТНИКОВ</div>
+                                    </div>
+                                    <div class="stat-card">
+                                        <div class="stat-value" style="color: ` + (isCollecting ? '#00ff7f' : '#ff4a4a') + `; text-shadow: 0 0 8px ` + (isCollecting ? 'rgba(0,255,127,0.3)' : 'rgba(255,74,74,0.3)') + `; font-size: 18px; line-height: 28px;">` + (isCollecting ? 'АКТИВЕН' : 'СТОП') + `</div>
+                                        <div class="stat-label">СТАТУС БОТА</div>
+                                    </div>
+                                    <div class="stat-card wide">
+                                        <div id="keywordDisplay" class="stat-value" style="color: #a970ff; text-shadow: 0 0 8px rgba(169,112,255,0.3);">#` + esc(currentKeyword) + `</div>
+                                        <div class="stat-label">КЛЮЧ ЧАТА: ЭТО СЛОВО ПИШУТ ЗРИТЕЛИ</div>
+                                    </div>
+                                </div>
+                                <div class="btns">
+                                    <form action="/toggle-collection/` + esc(channel) + `?room=` + esc(room) + `" method="POST" style="display:contents;">
+                                        <button type="submit" class="btn ` + (isCollecting ? 'btn-stop' : 'btn-start') + `">` + (isCollecting ? '🛑 ОСТАНОВИТЬ ОТБОР' : '🚀 НАЧАТЬ ОТБОР') + `</button>
+                                    </form>
+                                </div>
+                                <span class="hint">Пока отбор идёт, участники добавляются сами.</span>
+                            </div>
+                            <div class="block">
+                                <div class="block-title"><b>3</b>Розыгрыш</div>
+                                <div class="btns">
+                                    <button class="btn btn-spin" id="mainActionBtn" onclick="runDraw()">🎰 ЗАПУСТИТЬ РОЗЫГРЫШ</button>
+                                    <button class="btn btn-spin" id="reDrawBtn" onclick="resetAndReDraw()" style="display:none; background: #ffd700; color: #070709; box-shadow: 0 4px 12px rgba(255,215,0,0.3);">🔄 ПЕРЕИГРАТЬ</button>
+                                </div>
+                            </div>
+                            <div class="danger">
+                                <form action="/clear/` + esc(channel) + `?room=` + esc(room) + `" method="POST" onsubmit="return confirm('Очистить комнату?')" style="display:contents;">
+                                    <button type="submit" class="btn btn-clear">🗑 Очистить комнату</button>
                                 </form>
                             </div>
                         </div>
@@ -265,7 +365,7 @@ app.get('/streamer/:channel', (req, res) => {
                             </div>
                         </div>
                         <div class="panel-box">
-                            <div class="panel-title">👥 УЧАСТНИКИ РОЗЫГРЫШA (<span id="count">` + rows.length + `</span>)</div>
+                            <div class="panel-title">👥 УЧАСТНИКИ <span class="badge" id="countBadge"><span id="count">` + rows.length + `</span></span></div>
                             <div style="overflow-y: auto; flex: 1;">
                                 <table id="participantsTable">
                                     <thead>
@@ -280,20 +380,21 @@ app.get('/streamer/:channel', (req, res) => {
                                     <div>Участники появятся здесь после написания ключевого слова в чате</div>
                                 </div>
                             </div>
-                            <br>
-                            <a href="/" style="color: #adadb8; text-decoration: none; font-size: 13px; font-weight: 500;">← Сменить комнату</a>
                         </div>
                     </div>
                     <script>
-                        let participants = ` + JSON.stringify(participantsNames) + `;
-                        const room = "` + room + `";
+                        function escapeHtml(text) {
+                            return String(text).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+                        }
+                        let participants = ` + jsonForScript(participantsNames) + `;
+                        const room = ` + jsonForScript(room) + `;
                         const settingsForm = document.getElementById("settingsForm");
                         const spinTimeInput = document.getElementById("spinTime");
                         const saveStatus = document.getElementById("saveStatus");
                         let saveTimer;
                         let saveQueue = Promise.resolve();
                         let saveVersion = 0;
-                        document.getElementById("drawMode").value = ` + JSON.stringify(settings[channel].drawMode || 'classic') + `;
+                        document.getElementById("drawMode").value = ` + jsonForScript(settings[channel].drawMode || 'classic') + `;
                         function scheduleSave(event) {
                             if (event) event.preventDefault();
                             clearTimeout(saveTimer);
@@ -549,21 +650,21 @@ app.get('/streamer/:channel', (req, res) => {
                                         const winner = participants[winnerIndex];
                                         winnerBox.className = "winner-box active";
                                         if (mode === "wheel_elimination" && participants.length > 1) {
-                                            winnerBox.innerHTML = "❌ ВЫБЫЛ ИЗ КОЛЕСА: <span>" + winner + "</span>";
+                                            winnerBox.innerHTML = "❌ ВЫБЫЛ ИЗ КОЛЕСА: <span>" + escapeHtml(winner) + "</span>";
                                             participants.splice(winnerIndex, 1);
                                             updateEliminationParticipants();
                                             drawWheel();
                                             if (participants.length === 1) {
-                                                winnerBox.innerHTML += "<br>ФИНАЛЬНЫЙ ЧЕМПИОН: <span>" + participants[0] + "</span>";
+                                                winnerBox.innerHTML += "<br>ФИНАЛЬНЫЙ ЧЕМПИОН: <span>" + escapeHtml(participants[0]) + "</span>";
                                             } else {
                                                 mainBtn.style.display = "block";
                                                 mainBtn.innerText = "СЛЕДУЮЩИЙ ПРОКРУТ";
                                                 reBtn.style.display = "none";
                                             }
                                         } else {
-                                            winnerBox.innerHTML = "🎉 ПОБЕДИТЕЛЬ: <span>" + winner + "</span> 🎉";
+                                            winnerBox.innerHTML = "🎉 ПОБЕДИТЕЛЬ: <span>" + escapeHtml(winner) + "</span> 🎉";
                                             if (mode === "wheel_elimination") {
-                                                winnerBox.innerHTML = "🏆 ФИНАЛЬНЫЙ ЧЕМПИОН: <span>" + winner + "</span> 🏆";
+                                                winnerBox.innerHTML = "🏆 ФИНАЛЬНЫЙ ЧЕМПИОН: <span>" + escapeHtml(winner) + "</span> 🏆";
                                             }
                                         }
                                     }
@@ -678,7 +779,11 @@ app.get('/streamer/:channel', (req, res) => {
                                             if (isNewAdded && index < (data.length - participants.length)) {
                                                 tr.className = "new-participant-row";
                                             }
-                                            tr.innerHTML = "<td>" + (index + 1) + "</td><td>" + row.username + "</td><td>" + new Date(row.timestamp).toLocaleTimeString() + "</td>";
+                                            [index + 1, row.username, new Date(row.timestamp).toLocaleTimeString()].forEach(value => {
+                                                const td = document.createElement("td");
+                                                td.textContent = value;
+                                                tr.appendChild(td);
+                                            });
                                             tbody.appendChild(tr);
                                         });
                                     });
