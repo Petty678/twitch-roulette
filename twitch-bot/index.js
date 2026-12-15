@@ -79,7 +79,7 @@ app.get('/', (req, res) => {
                 <h1>Twitch Розыгрыши 24/7</h1>
                 <p>Введите ваш ник на Твиче и придумайте имя комнаты. Участники сохраняются вечно в базе данных!</p>
                 <form action="/login" method="POST">
-                    <input type="text" name="twitch_username" placeholder="Никнейм стримера (например: strict)" required autocomplete="off">
+                    <input type="text" name="twitch_username" placeholder="Никнейм стримера (например: теадор чмо)" required autocomplete="off">
                     <input type="text" name="room_name" placeholder="Название комнаты (например: main)" required autocomplete="off"><button type="submit">Открыть / Создать комнату</button>
                 </form>
             </div>
@@ -108,7 +108,7 @@ app.get('/streamer/:channel', (req, res) => {
     if (settings[channel][room] === undefined) settings[channel][room] = false;
 
     const currentKeyword = settings[channel].command;
-    const currentSpinTime = settings[channel].spinTime;
+    const currentSpinTime = Math.min(90, Math.max(2, Number(settings[channel].spinTime) || 5));
     const isCollecting = settings[channel][room];
 
     db.query('SELECT username, timestamp FROM participants WHERE room_id = $1 ORDER BY id DESC', [room])
@@ -128,12 +128,12 @@ app.get('/streamer/:channel', (req, res) => {
                     <meta charset="utf-8">
                     <style>
                         body { font-family: "Segoe UI", Arial, sans-serif; background: #070709; color: #efeff1; padding: 15px; margin: 0; box-sizing: border-box; }
-                        .dashboard { display: grid; grid-template-columns: 330px 1fr 340px; gap: 15px; max-width: 100%; margin: 0 auto; height: calc(100vh - 30px); }
+                        .dashboard { display: grid; grid-template-columns: 290px minmax(0, 1fr) 300px; gap: 15px; max-width: 100%; margin: 0 auto; height: calc(100vh - 30px); }
                         .panel-box { background: #111115; border: 1px solid #1c1c24; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
                         .panel-title { font-size: 15px; font-weight: bold; color: #a970ff; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #1c1c24; padding-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
                         .form-group { text-align: left; margin-bottom: 15px; }
                         .form-group label { display: block; font-size: 12px; color: #adadb8; margin-bottom: 6px; font-weight: 500; }
-                        .form-group input, .form-group select { width: 100%; background: #16161e; border: 1px solid #2a2a35; color: white; padding: 10px; border-radius: 8px; font-size: 14px; box-sizing: border-box; transition: 0.2s; }
+                        .form-group textarea, .form-group input, .form-group select { width: 100%; background: #16161e; border: 1px solid #2a2a35; color: white; padding: 10px; border-radius: 8px; font-size: 14px; box-sizing: border-box; transition: 0.2s; }
                         .form-group input:focus, .form-group select:focus { border-color: #a970ff; outline: none; box-shadow: 0 0 8px rgba(169,112,255,0.3); }
                         .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 15px; }
                         .stat-card { background: #16161e; border: 1px solid #22222d; padding: 12px 8px; border-radius: 10px; text-align: center; box-shadow: inset 0 0 10px rgba(0,0,0,0.2); }
@@ -158,7 +158,12 @@ app.get('/streamer/:channel', (req, res) => {
                         .user-avatar { width: 45px; height: 45px; border-radius: 50%; background: #a970ff; color: white; font-size: 20px; font-weight: bold; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; box-shadow: 0 0 8px rgba(169,112,255,0.4); text-transform: uppercase; }
                         .user-name { font-size: 13px; color: #efeff1; max-width: 95px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
                         .roulette-pointer { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 12px solid transparent; border-right: 12px solid transparent; border-top: 18px solid #ffd700; z-index: 10; filter: drop-shadow(0 0 6px rgba(255,213,0,0.6)); }
-                        .wheel-zone { display: none; position: relative; width: 450px; height: 450px; margin: 15px auto; }
+                        .animation-panel { min-width: 0; }
+                        .animation-panel > .panel-title { flex-shrink: 0; }
+                        .wheel-zone { display: none; position: relative; width: min(100%, 720px); aspect-ratio: 1; flex-shrink: 0; margin: 22px auto; }
+                        #wheelCanvas { display: block; width: 100%; height: 100%; }
+                        @media (max-width: 1100px) { .dashboard { grid-template-columns: 250px minmax(0, 1fr); height: auto; min-height: calc(100vh - 30px); } .dashboard > .panel-box:last-child { grid-column: 1 / -1; max-height: 380px; } }
+                        @media (max-width: 700px) { .dashboard { grid-template-columns: minmax(0, 1fr); } .panel-box { padding: 16px; } .animation-panel { grid-row: 1; } }
                         canvas { border-radius: 50%; box-shadow: 0 0 30px rgba(0,0,0,0.8), 0 0 15px rgba(169,112,255,0.1); }
                         .pointer { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 30px solid #a970ff; z-index: 10; filter: drop-shadow(0 0 8px rgba(169,112,255,0.6)); }
                         .winner-box { background: #13131a; border: 2px solid #22222d; padding: 20px; margin: 15px auto; border-radius: 12px; width: 100%; max-width: 530px; font-size: 18px; font-weight: bold; color: #adadb8; transition: 0.3s; box-shadow: 0 4px 15px rgba(0,0,0,0.3); box-sizing: border-box; }
@@ -182,7 +187,7 @@ app.get('/streamer/:channel', (req, res) => {
                     <div class="dashboard">
                         <div class="panel-box">
                             <div class="panel-title">⚙️ УПРАВЛЕНИЕ РОЗЫГРЫШЕМ</div>
-                            <form action="/update-settings/` + channel + `?room=` + room + `" method="POST">
+                            <form id="settingsForm" action="/update-settings/` + channel + `?room=` + room + `" method="POST">
                                 <div class="form-group">
                                     <label>Никнейм стримера</label>
                                     <input type="text" value="@` + channel + `" disabled style="opacity: 0.6; background: #0c0c10;">
@@ -193,25 +198,40 @@ app.get('/streamer/:channel', (req, res) => {
                                 </div>
                                 <div class="form-group">
                                     <label>Вариант розыгрыша</label>
-                                    <select id="drawMode" onchange="toggleDrawMode()">
-                                        <option value="classic">📼 Розыгрыш — Рулетка (10 сек)</option>
+                                    <select id="drawMode" name="drawMode" onchange="toggleDrawMode()">
+                                        <option value="classic">📼 Розыгрыш — Рулетка</option>
                                         <option value="wheel_single">🎡 Колесо удачи (Один прокрут)</option>
                                         <option value="wheel_elimination">🎡 Колесо удачи (На выбывание)</option>
                                     </select>
                                 </div>
                                 <div class="form-group" id="wheelTimeGroup">
                                     <label>Время прокрутки колеса (сек)</label>
-                                    <input type="number" name="spinTime" value="` + currentSpinTime + `" min="2" max="30" required>
+                                    <input type="number" id="spinTime" name="spinTime" value="` + currentSpinTime + `" min="2" max="90" step="1" required>
                                 </div>
-                                <button type="submit" class="btn btn-spin" style="background: #16161e; border: 1px solid #2a2a35; box-shadow: none; margin-bottom: 20px;">Сохранить настройки</button>
+                                <div id="saveStatus" role="status" style="color: #adadb8; font-size: 13px; margin-bottom: 20px;">Изменения сохраняются автоматически</div>
                             </form>
+                            <div id="wheelParticipantTools" style="display:none">
+                            <form id="manualParticipantsForm" class="form-group">
+                                <label for="manualNames">Добавить участников вручную</label>
+                                <textarea id="manualNames" rows="5" placeholder="Каждый участник с новой строки или через запятую" maxlength="30000" required></textarea>
+                                <button type="submit" id="addParticipantsBtn" class="btn btn-spin" style="margin-top:10px">Добавить в колесо</button>
+                                <div id="manualStatus" role="status" style="font-size:13px;color:#adadb8;margin-top:8px"></div>
+                            </form>
+                            <details style="margin-bottom:18px">
+                                <summary style="cursor:pointer;color:#adadb8">Убрать участника из колеса</summary>
+                                <input id="removeSearch" placeholder="Поиск по имени" style="margin-top:10px" aria-label="Поиск участника">
+                                <select id="removeParticipantSelect" aria-label="Участник для удаления" style="margin-top:8px"></select>
+                                <button type="button" id="removeParticipantBtn" class="btn btn-clear" style="margin-top:8px">Убрать выбранного</button>
+                                <div id="removeStatus" role="status" style="font-size:13px;margin-top:8px"></div>
+                            </details>
+                            </div>
                             <div class="stats-grid">
                                 <div class="stat-card">
                                     <div class="stat-value" id="countTop">` + rows.length + `</div>
                                     <div class="stat-label">УЧАСТНИКОВ</div>
                                 </div>
                                 <div class="stat-card">
-                                    <div class="stat-value" style="color: #a970ff; text-shadow: 0 0 8px rgba(169,112,255,0.3);">#` + currentKeyword + `</div>
+                                    <div id="keywordDisplay" class="stat-value" style="color: #a970ff; text-shadow: 0 0 8px rgba(169,112,255,0.3);">#` + currentKeyword + `</div>
                                     <div class="stat-label">КЛЮЧ ЧАТА</div>
                                 </div>
                                 <div class="stat-card">
@@ -230,7 +250,7 @@ app.get('/streamer/:channel', (req, res) => {
                                 </form>
                             </div>
                         </div>
-                        <div class="panel-box" style="justify-content: center; min-height: 500px;">
+                        <div class="panel-box animation-panel">
                             <div class="panel-title">🎬 АНИМАЦИЯ РОЗЫГРЫША</div>
                             <div class="winner-box" id="winnerOutput">Победитель еще не выбран</div>
                             <div class="roulette-container" id="rouletteZone">
@@ -241,7 +261,7 @@ app.get('/streamer/:channel', (req, res) => {
                             </div>
                             <div class="wheel-zone" id="wheelZone">
                                 <div class="pointer"></div>
-                                <canvas id="wheelCanvas" width="450" height="450"></canvas>
+                                <canvas id="wheelCanvas" width="1440" height="1440"></canvas>
                             </div>
                         </div>
                         <div class="panel-box">
@@ -267,17 +287,66 @@ app.get('/streamer/:channel', (req, res) => {
                     <script>
                         let participants = ` + JSON.stringify(participantsNames) + `;
                         const room = "` + room + `";
-                        const spinTimeSeconds = ` + currentSpinTime + `;
+                        const settingsForm = document.getElementById("settingsForm");
+                        const spinTimeInput = document.getElementById("spinTime");
+                        const saveStatus = document.getElementById("saveStatus");
+                        let saveTimer;
+                        let saveQueue = Promise.resolve();
+                        let saveVersion = 0;
+                        document.getElementById("drawMode").value = ` + JSON.stringify(settings[channel].drawMode || 'classic') + `;
+                        function scheduleSave(event) {
+                            if (event) event.preventDefault();
+                            clearTimeout(saveTimer);
+                            const version = ++saveVersion;
+                            saveStatus.textContent = "Сохранение...";
+                            saveTimer = setTimeout(() => {
+                                if (!settingsForm.reportValidity()) {
+                                    saveStatus.textContent = "Укажите время от 2 до 90 секунд и ключевое слово";
+                                    return;
+                                }
+                                const body = new URLSearchParams(new FormData(settingsForm));
+                                // Disabled mode controls are excluded by FormData during a spin.
+                                body.set("drawMode", document.getElementById("drawMode").value);
+                                saveQueue = saveQueue.catch(() => {}).then(async () => {
+                                    try {
+                                        const response = await fetch(settingsForm.action, {
+                                            method: "POST", headers: {"Accept": "application/json"}, body
+                                        });
+                                        if (!response.ok) throw new Error("save failed");
+                                        const saved = await response.json();
+                                        if (version !== saveVersion) return;
+                                        document.getElementById("keywordDisplay").textContent = "#" + saved.command;
+                                        saveStatus.textContent = "Сохранено";
+                                    } catch (error) {
+                                        if (version === saveVersion) saveStatus.textContent = "Не удалось сохранить. Измените настройку, чтобы повторить";
+                                    }
+                                });
+                            }, 400);
+                        }
+                        settingsForm.addEventListener("input", scheduleSave);
+                        settingsForm.addEventListener("change", scheduleSave);
+                        settingsForm.addEventListener("submit", scheduleSave);
                         const canvas = document.getElementById("wheelCanvas");
                         const ctx = canvas.getContext("2d");
+                        const wheelBitmap = document.createElement("canvas");
+                        wheelBitmap.width = canvas.width;
+                        wheelBitmap.height = canvas.height;
+                        const bitmapCtx = wheelBitmap.getContext("2d");
+                        let cachedRoster = "";
+                        let addingParticipants = false;
                         let currentAngle = 0;
+                        let eliminationParticipants = null;
+                        let isDrawing = false;
 
                         function toggleDrawMode() {
+                            if (isDrawing) return;
                             const mode = document.getElementById("drawMode").value;
                             const wheelZone = document.getElementById("wheelZone");
                             const rouletteZone = document.getElementById("rouletteZone");
                             const wheelTimeGroup = document.getElementById("wheelTimeGroup");
                             const btn = document.getElementById("mainActionBtn");
+                            document.getElementById("wheelParticipantTools").style.display = mode.startsWith("wheel") ? "block" : "none";
+                            refreshRemovalOptions();
                             if (mode === "classic") {
                                 rouletteZone.style.display = "block";
                                 wheelZone.style.display = "none";
@@ -302,51 +371,103 @@ app.get('/streamer/:channel', (req, res) => {
                                 line.innerHTML = '<div style="padding: 50px; color:#adadb8; width:100%; text-align:center;">Лента пуста, ждем участников...</div>';
                                 return;
                             }
-                            let list = [...participants];
-                            while(list.length < 180) { list = list.concat(participants); }
+                            // Keep a bounded, fully populated track, independent of roster size.
+                            const list = Array.from({length: 90}, (_, index) => participants[index % participants.length]);
                             list.forEach(name => {
                                 const card = document.createElement("div");
                                 card.className = "user-card";
-                                const letter = name.charAt(0);
-                                card.innerHTML = '<div class="user-avatar">' + letter + '</div><div class="user-name">' + name + '</div>';
+                                const avatar = document.createElement("div");
+                                avatar.className = "user-avatar";
+                                avatar.textContent = name.charAt(0);
+                                const label = document.createElement("div");
+                                label.className = "user-name";
+                                label.textContent = name;
+                                card.appendChild(avatar);
+                                card.appendChild(label);
                                 line.appendChild(card);
                             });
                         }
 
-                        function drawWheel() {
-                            const len = participants.length;
-                            ctx.clearRect(0,0,450,450);
-                            if(len === 0) {
-                                ctx.fillStyle = "#16161e";
-                                ctx.beginPath(); ctx.arc(225, 225, 225, 0, 2*Math.PI); ctx.fill();
-                                ctx.fillStyle = "#adadb8"; ctx.font = "16px Segoe UI"; ctx.textAlign = "center";
-                                ctx.fillText("Колесо пустое", 225, 225);
-                                return;
+                        function drawWheel(roster = participants) {
+                            const len = roster.length;
+                            const size = 720, center = size / 2, radius = center - 6;
+                            const rosterKey = JSON.stringify(roster);
+                            if (cachedRoster !== rosterKey) {
+                                bitmapCtx.setTransform(2, 0, 0, 2, 0, 0);
+                                bitmapCtx.clearRect(0, 0, size, size);
+                            if (len === 0) {
+                                bitmapCtx.fillStyle = "#16161e";
+                                bitmapCtx.beginPath(); bitmapCtx.arc(center, center, radius, 0, 2 * Math.PI); bitmapCtx.fill();
+                                bitmapCtx.fillStyle = "#adadb8"; bitmapCtx.font = "20px Segoe UI"; bitmapCtx.textAlign = "center";
+                                bitmapCtx.fillText("Колесо пустое", center, center);
+
                             }
                             const arc = (2 * Math.PI) / len;
-                            for(let i=0; i<len; i++) {
-                                const angle = currentAngle + i * arc;
-                                ctx.fillStyle = i % 2 === 0 ? "#16161e" : "#a970ff";
-                                if (i % 2 !== 0) ctx.fillStyle = "#823fff";
-                                ctx.beginPath(); ctx.moveTo(225,225); ctx.arc(225,225,225, angle, angle + arc); ctx.lineTo(225,225); ctx.fill();
-                                ctx.save(); ctx.fillStyle = "white"; ctx.translate(225,225); ctx.rotate(angle + arc/2); ctx.font = "bold 13px Segoe UI"; ctx.textAlign = "right";
-                                let text = participants[i]; if(text.length > 16) text = text.substring(0,14) + "...";
-                                ctx.fillText(text, 210, 4); ctx.restore();
+                            const colors = ["#823fff", "#292338", "#a970ff", "#383047"];
+                            for (let i = 0; i < len; i++) {
+                                const angle = i * arc;
+                                bitmapCtx.fillStyle = colors[i % colors.length];
+                                bitmapCtx.beginPath(); bitmapCtx.moveTo(center, center); bitmapCtx.arc(center, center, radius, angle, angle + arc); bitmapCtx.closePath(); bitmapCtx.fill();
+                                bitmapCtx.save(); bitmapCtx.fillStyle = "#ffffff"; bitmapCtx.translate(center, center); bitmapCtx.rotate(angle + arc / 2);
+                                bitmapCtx.font = "600 18px Segoe UI"; bitmapCtx.textAlign = "right";
+                                let text = roster[i]; if (text.length > 20) text = text.substring(0, 18) + "...";
+                                bitmapCtx.fillText(text, radius - 24, 6, radius - 86);
+                                bitmapCtx.restore();
                             }
+                                cachedRoster = rosterKey;
+                            }
+                            ctx.setTransform(2, 0, 0, 2, 0, 0);
+                            ctx.save();
+                            ctx.translate(center, center);
+                            ctx.rotate(currentAngle % (2 * Math.PI));
+                            ctx.drawImage(wheelBitmap, -center, -center, size, size);
+                            ctx.restore();
+                            if (!len) return;
+                            // A fixed, clean hub hides the crowded junction of sector tips.
+                            ctx.beginPath(); ctx.arc(center, center, 44, 0, 2 * Math.PI);
+                            ctx.fillStyle = "#17131f"; ctx.fill();
+                            ctx.lineWidth = 4; ctx.strokeStyle = "#c5a3ff"; ctx.stroke();
+                            ctx.beginPath(); ctx.arc(center, center, 11, 0, 2 * Math.PI);
+                            ctx.fillStyle = "#a970ff"; ctx.fill();
                         }
 
                         function resetAndReDraw() {
+                            if (isDrawing) return;
                             const line = document.getElementById("rouletteLine");
                             const winnerBox = document.getElementById("winnerOutput");
                             const reBtn = document.getElementById("reDrawBtn");
                             const mainBtn = document.getElementById("mainActionBtn");
+                            if (document.getElementById("drawMode").value === "wheel_elimination") {
+                                if (participants.length !== 1 || !eliminationParticipants) return;
+                                participants = [...eliminationParticipants];
+                                updateEliminationParticipants();
+                                drawWheel();
+                            }
                             line.style.transition = "none";
                             line.style.transform = "translateX(0px)";
                             winnerBox.className = "winner-box";
                             winnerBox.innerText = "Переигровка запущенна...";
                             reBtn.style.display = "none";
                             mainBtn.style.display = "block";
-                            setTimeout(() => { runDraw(); }, 1200);
+                            mainBtn.disabled = true;
+                            isDrawing = true;
+                            setTimeout(() => { isDrawing = false; mainBtn.disabled = false; runDraw(); }, 1200);
+                        }
+                        function updateEliminationParticipants() {
+                            refreshRemovalOptions();
+                            document.getElementById("count").innerText = participants.length;
+                            document.getElementById("countTop").innerText = participants.length;
+                            const tbody = document.querySelector("#participantsTable tbody");
+                            tbody.innerHTML = "";
+                            participants.forEach((name, index) => {
+                                const tr = document.createElement("tr");
+                                [index + 1, name, "—"].forEach(value => {
+                                    const td = document.createElement("td");
+                                    td.textContent = value;
+                                    tr.appendChild(td);
+                                });
+                                tbody.appendChild(tr);
+                            });
                         }
                         function runDraw() {
                             if (participants.length === 0) return alert("Участников ещё нет!");
@@ -354,41 +475,71 @@ app.get('/streamer/:channel', (req, res) => {
                             const winnerBox = document.getElementById("winnerOutput");
                             const mainBtn = document.getElementById("mainActionBtn");
                             const reBtn = document.getElementById("reDrawBtn");
+                            if (isDrawing || addingParticipants || mainBtn.disabled) return;
+                            isDrawing = true;
                             mainBtn.disabled = true;
+                            reBtn.style.display = "none";
+                            document.getElementById("drawMode").disabled = true;
+                            if (mode === "wheel_elimination" && !eliminationParticipants) {
+                                eliminationParticipants = [...participants];
+                            }
 
                             if (mode === "classic") {
-                                const rouletteSpinTime = 10000; 
+                                const rouletteSpinTime = 6000;
+                                buildRouletteLine();
                                 const line = document.getElementById("rouletteLine");
-                                const cardWidth = 120;
-                                const centerOffset = 265; 
-                                const winnerIndex = Math.floor(Math.random() * participants.length);
-                                const winner = participants[winnerIndex];
-                                const cardTargetIndex = participants.length * 15 + winnerIndex; 
-                                const finalTranslate = -(cardTargetIndex * cardWidth - centerOffset + cardWidth / 2);
-                                line.style.transition = "transform 10s cubic-bezier(0.05, 0.9, 0.05, 1)";
-                                line.style.transform = "translateX(" + finalTranslate + "px)";
-                                setTimeout(() => {
+                                const winner = participants[Math.floor(Math.random() * participants.length)];
+                                const target = line.children[84];
+                                target.children[0].textContent = winner.charAt(0);
+                                target.children[1].textContent = winner;
+                                const centerOffset = line.parentElement.clientWidth / 2;
+                                const finalTranslate = centerOffset - (target.offsetLeft + target.offsetWidth / 2);
+                                let started = null;
+                                let finished = false;
+                                function animateRoulette(timestamp) {
+                                    if (finished) return;
+                                    if (started === null) started = timestamp;
+                                    const progress = Math.min(1, (timestamp - started) / rouletteSpinTime);
+                                    const eased = 1 - Math.pow(1 - progress, 3);
+                                    line.style.transform = "translate3d(" + finalTranslate * eased + "px,0,0)";
+                                    if (progress < 1) {
+                                        requestAnimationFrame(animateRoulette);
+                                        return;
+                                    }
+                                    finished = true;
+                                    isDrawing = false;
                                     mainBtn.disabled = false;
+                                    document.getElementById("drawMode").disabled = false;
                                     mainBtn.style.display = "none";
-                                    reBtn.style.display = "block"; 
+                                    reBtn.style.display = "block";
                                     winnerBox.className = "winner-box active";
-                                    winnerBox.innerHTML = "🎉 ПОБЕДИТЕЛЬ: <span>" + winner + "</span> 🎉";
-                                }, rouletteSpinTime);
+                                    winnerBox.textContent = "ПОБЕДИТЕЛЬ: " + winner;
+                                }
+                                requestAnimationFrame(animateRoulette);
                             } else {
-                                const wheelSpinTime = spinTimeSeconds * 1000;
+                                const wheelSpinTime = Math.min(90, Math.max(2, Number(spinTimeInput.value) || 5)) * 1000;
+                                // Keep the exact same roster for the entire animation.
+                                const roundParticipants = [...participants];
                                 let startTime = null;
-                                const totalRotation = Math.PI * 2 * (4 + Math.random() * 4);
+                                let roundFinished = false;
+                                const startAngle = currentAngle;
+                                const totalRotation = Math.PI * 2 * (wheelSpinTime / 1000 * 0.30 + Math.random() * 0.15);
                                 function animate(timestamp) {
-                                    if (!startTime) startTime = timestamp;
+                                    if (roundFinished) return;
+                                    if (startTime === null) startTime = timestamp;
                                     const progress = timestamp - startTime;
                                     const durationProgress = Math.min(progress / wheelSpinTime, 1);
-                                    const easeOut = 1 - Math.pow(1 - durationProgress, 4);
-                                    currentAngle = easeOut * totalRotation;
-                                    drawWheel();
+                                    const easeOut = 1 - Math.pow(1 - durationProgress, 3);
+                                    currentAngle = startAngle + easeOut * totalRotation;
+                                    drawWheel(roundParticipants);
                                     if (progress < wheelSpinTime) {
                                         requestAnimationFrame(animate);
                                     } else {
+                                        roundFinished = true;
+                                        isDrawing = false;
+                                        currentAngle %= 2 * Math.PI;
                                         mainBtn.disabled = false;
+                                        document.getElementById("drawMode").disabled = false;
                                         mainBtn.style.display = "none";
                                         reBtn.style.display = "block"; 
                                         const arc = (2 * Math.PI) / participants.length;
@@ -400,9 +551,15 @@ app.get('/streamer/:channel', (req, res) => {
                                         if (mode === "wheel_elimination" && participants.length > 1) {
                                             winnerBox.innerHTML = "❌ ВЫБЫЛ ИЗ КОЛЕСА: <span>" + winner + "</span>";
                                             participants.splice(winnerIndex, 1);
-                                            document.getElementById("count").innerText = participants.length;
-                                            document.getElementById("countTop").innerText = participants.length;
-                                            setTimeout(() => drawWheel(), 1500);
+                                            updateEliminationParticipants();
+                                            drawWheel();
+                                            if (participants.length === 1) {
+                                                winnerBox.innerHTML += "<br>ФИНАЛЬНЫЙ ЧЕМПИОН: <span>" + participants[0] + "</span>";
+                                            } else {
+                                                mainBtn.style.display = "block";
+                                                mainBtn.innerText = "СЛЕДУЮЩИЙ ПРОКРУТ";
+                                                reBtn.style.display = "none";
+                                            }
                                         } else {
                                             winnerBox.innerHTML = "🎉 ПОБЕДИТЕЛЬ: <span>" + winner + "</span> 🎉";
                                             if (mode === "wheel_elimination") {
@@ -415,13 +572,91 @@ app.get('/streamer/:channel', (req, res) => {
                             }
                         }
 
+                        function refreshRemovalOptions() {
+                            const select = document.getElementById("removeParticipantSelect");
+                            const search = (document.getElementById("removeSearch").value || "").toLowerCase();
+                            select.innerHTML = "";
+                            participants.filter(name => name.toLowerCase().includes(search)).forEach(name => {
+                                const option = document.createElement("option");
+                                option.value = name;
+                                option.textContent = name;
+                                select.appendChild(option);
+                            });
+                        }
+                        document.getElementById("removeSearch").addEventListener("input", refreshRemovalOptions);
+                        document.getElementById("removeParticipantBtn").addEventListener("click", async () => {
+                            const status = document.getElementById("removeStatus");
+                            if (!document.getElementById("drawMode").value.startsWith("wheel")) return;
+                            if (isDrawing || addingParticipants) { status.textContent = "Дождитесь остановки колеса"; return; }
+                            const name = document.getElementById("removeParticipantSelect").value;
+                            if (!name) return;
+                            addingParticipants = true;
+                            status.textContent = "Удаление...";
+                            try {
+                                const response = await fetch("/api/participants/" + encodeURIComponent(room) + "/remove", {
+                                    method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({name})
+                                });
+                                const result = await response.json();
+                                if (!response.ok) throw new Error(result.error || "Не удалось удалить участника");
+                                participants = participants.filter(item => item !== name);
+                                if (eliminationParticipants) eliminationParticipants = eliminationParticipants.filter(item => item !== name);
+                                updateEliminationParticipants();
+                                drawWheel();
+                                document.getElementById("emptyPlaceholder").style.display = participants.length ? "none" : "flex";
+                                document.getElementById("reDrawBtn").style.display = "none";
+                                document.getElementById("mainActionBtn").style.display = "block";
+                                document.getElementById("winnerOutput").textContent = "Состав обновлён";
+                                status.textContent = "Участник удалён";
+                            } catch (error) { status.textContent = error.message; }
+                            finally { addingParticipants = false; }
+                        });
+                        document.getElementById("manualParticipantsForm").addEventListener("submit", async event => {
+                            event.preventDefault();
+                            if (!document.getElementById("drawMode").value.startsWith("wheel")) return;
+                            const status = document.getElementById("manualStatus");
+                            if (isDrawing || addingParticipants) {
+                                status.textContent = "Дождитесь остановки колеса";
+                                return;
+                            }
+                            const input = document.getElementById("manualNames");
+                            const names = input.value.split(/[\\n,;]+/).map(name => name.trim()).filter(Boolean);
+                            if (!names.length) return;
+                            addingParticipants = true;
+                            const button = document.getElementById("addParticipantsBtn");
+                            button.disabled = true;
+                            status.textContent = "Добавление...";
+                            try {
+                                const response = await fetch("/api/participants/" + encodeURIComponent(room), {
+                                    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({names})
+                                });
+                                const result = await response.json();
+                                if (!response.ok) throw new Error(result.error || "Не удалось добавить участников");
+                                participants = result.participants;
+                                eliminationParticipants = null;
+                                updateEliminationParticipants();
+                                document.getElementById("emptyPlaceholder").style.display = participants.length ? "none" : "flex";
+                                document.getElementById("reDrawBtn").style.display = "none";
+                                document.getElementById("mainActionBtn").style.display = "block";
+                                document.getElementById("winnerOutput").textContent = "Состав обновлён. Можно запускать розыгрыш";
+                                toggleDrawMode();
+                                input.value = "";
+                                status.textContent = "Участники добавлены. Повторы пропущены";
+                            } catch (error) {
+                                status.textContent = error.message;
+                            } finally {
+                                addingParticipants = false;
+                                button.disabled = false;
+                            }
+                        });
                         setInterval(() => {
                             const mode = document.getElementById("drawMode").value;
-                            if (mode === 'wheel_elimination') return;
+                            if (isDrawing || addingParticipants || (mode === 'wheel_elimination' && eliminationParticipants)) return;
                             fetch("/api/participants/" + room).then(res => res.json()).then(data => {
+                                if (isDrawing || addingParticipants || document.getElementById("drawMode").value !== mode) return;
                                 if (data.length !== participants.length) {
                                     const isNewAdded = data.length > participants.length;
                                     participants = data;
+                                    refreshRemovalOptions();
                                     const countEl = document.getElementById("count");
                                     const countTopEl = document.getElementById("countTop");
                                     const placeholder = document.getElementById("emptyPlaceholder");
@@ -461,7 +696,34 @@ app.get('/streamer/:channel', (req, res) => {
         .catch(err => res.status(500).send(err.message));
 });
 
-app.get('/api/participants/:room', (req, res) => {
+app.post('/api/participants/:room', async (req, res) => {
+    const names = req.body.names;
+    if (!Array.isArray(names) || !names.length || names.length > 500 ||
+        names.some(name => typeof name !== 'string' || !name.trim() || name.length > 60 || !/^[\p{L}\p{N}_ .@-]+$/u.test(name))) {
+        return res.status(400).json({error: 'Введите до 500 имён (до 60 символов): буквы, цифры, пробел, _, -, точка или @'});
+    }
+    try {
+        await db.query('INSERT INTO participants (room_id, username) SELECT $1, name FROM unnest($2::text[]) AS name ON CONFLICT DO NOTHING',
+            [req.params.room, [...new Set(names.map(name => name.trim()))]]);
+        const result = await db.query('SELECT username FROM participants WHERE room_id = $1 ORDER BY id DESC', [req.params.room]);
+        res.json({participants: result.rows.map(row => row.username)});
+    } catch (error) {
+        res.status(503).json({error: 'Не удалось сохранить участников. Проверьте подключение к базе данных'});
+    }
+});
+
+app.post('/api/participants/:room/remove', async (req, res) => {
+    const name = req.body.name;
+    if (typeof name !== 'string' || !name.trim() || name.length > 60) return res.status(400).json({error: 'Выберите участника'});
+    try {
+        await db.query('DELETE FROM participants WHERE room_id = $1 AND username = $2', [req.params.room, name]);
+        res.json({ok: true});
+    } catch (error) {
+        res.status(503).json({error: 'Не удалось удалить участника. Проверьте подключение к базе данных'});
+    }
+});
+
+app.get('/api/participants/:room' , (req, res) => {
     const room = req.params.room;
     db.query('SELECT username FROM participants WHERE room_id = $1 ORDER BY id DESC', [room])
         .then(result => res.json(result.rows.map(r => r.username)))
@@ -487,8 +749,14 @@ app.post('/update-settings/:channel', (req, res) => {
     const channel = req.params.channel.toLowerCase().trim();
     const room = req.query.room;
     if (!settings[channel]) settings[channel] = {};
-    if (req.body.command) settings[channel].command = req.body.command.trim();
-    if (req.body.spinTime) settings[channel].spinTime = parseInt(req.body.spinTime) || 5;
+    const spinTime = Number(req.body.spinTime);
+    if (req.body.spinTime !== undefined && (!Number.isInteger(spinTime) || spinTime < 2 || spinTime > 90)) {
+        return res.status(400).json({ error: 'Время должно быть целым числом от 2 до 90 секунд' });
+    }
+    if (typeof req.body.command === 'string' && req.body.command.trim()) settings[channel].command = req.body.command.trim();
+    if (req.body.spinTime !== undefined) settings[channel].spinTime = spinTime;
+    if (['classic', 'wheel_single', 'wheel_elimination'].includes(req.body.drawMode)) settings[channel].drawMode = req.body.drawMode;
+    if (req.get('Accept') === 'application/json') return res.json({ command: settings[channel].command || 'розыгрыш', spinTime: settings[channel].spinTime || 5 });
     res.redirect('/streamer/' + channel + '?room=' + room);
 });
 
@@ -500,4 +768,4 @@ app.post('/clear/:channel', (req, res) => {
         .catch(() => res.redirect('/streamer/' + channel + '?room=' + room));
 });
 
-app.listen(PORT, () => console.log(`Сервер запущен на порту ${PORT}`));
+app.listen(PORT, '0.0.0.0', () => console.log(`Сервер запущен на порту ${PORT}`));

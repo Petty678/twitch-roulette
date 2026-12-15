@@ -1,0 +1,17 @@
+---
+meta:
+  environment: nodejs
+  toolchain:
+    name: npm
+    version: '20'
+build:
+  skip: false
+  artifacts:
+    '*': /
+run:
+  persistenceMount: /data
+  scriptName: index.js
+  containerPort: 3000
+  # One instance avoids duplicate Twitch chat processing and conflicting in-memory settings.
+  singleton: true
+  zeroDowntime: false
